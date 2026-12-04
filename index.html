@@ -81,7 +81,8 @@ code{background:#eef4f3;padding:2px 5px;border-radius:5px;font-size:13px;word-br
       <div class="muted">ショートカットでコピーした内容を取り込みます（設定方法は「設定」タブ）。</div>
       <button id="btnPaste">📋 クリップボードから取り込む</button>
       <label>うまくいかない時は、ここに貼り付けてください</label>
-      <textarea id="importText" placeholder="w=72.4&t=36.5&sys=128&dia=80"></textarea>
+      <textarea id="importText" placeholder="ここを長押しして「ペースト」"></textarea>
+      <div class="muted" id="importInfo"></div>
       <button class="sub" id="btnImportText">貼り付けた内容を取り込む</button>
     </div>
     <div class="card">
@@ -222,7 +223,7 @@ code{background:#eef4f3;padding:2px 5px;border-radius:5px;font-size:13px;word-br
       <input type="file" id="fileImport" accept="application/json,.json">
       <button class="danger" id="btnReset">すべてのデータを消す</button>
     </div>
-    <div class="muted" style="text-align:center;margin:10px 0">第1段階版 · アプリの提案は目安です。治療中の方は医師に相談してください。</div>
+    <div class="muted" style="text-align:center;margin:10px 0">第1段階版 v2 · アプリの提案は目安です。治療中の方は医師に相談してください。</div>
   </section>
 </main>
 
@@ -275,7 +276,9 @@ const md = s => { const p = s.split('-'); return (+p[1]) + '/' + (+p[2]); };
 const wd = s => '日月火水木金土'[new Date(toMs(s)).getDay()];
 const num = v => {
   if (v == null || v === '') return null;
-  const n = parseFloat(String(v).replace(/,/g, '.').replace(/[^\d.\-]/g, ''));
+  const m = String(v).normalize('NFKC').replace(/(\d),(\d)/g, '$1.$2').match(/-?\d+(?:\.\d+)?/);
+  if (!m) return null;
+  const n = parseFloat(m[0]);
   return isFinite(n) ? n : null;
 };
 const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
@@ -550,10 +553,15 @@ function renderDaily() {
 }
 function parseImport(str) {
   if (!str) return null;
-  str = String(str).trim();
+  // 全角→半角、改行・空白の除去、URLの後ろだけ取り出す
+  str = String(str).normalize('NFKC').trim();
+  try { str = decodeURIComponent(str); } catch (e) {}
   const q = str.includes('?') ? str.slice(str.indexOf('?') + 1) : str;
-  const p = new URLSearchParams(q.replace(/\s+/g, ''));
-  const rec = { date: p.get('d') || today(), w: num(p.get('w')), t: num(p.get('t')), sys: num(p.get('sys')), dia: num(p.get('dia')) };
+  const get = key => {
+    const m = q.match(new RegExp('(?:^|[&\\s;,、])' + key + '\\s*[=:]\\s*([^&;\\n]*)', 'i'));
+    return m ? m[1] : null;
+  };
+  const rec = { date: (get('d') || '').trim().replace(/\//g, '-') || today(), w: num(get('w')), t: num(get('t')), sys: num(get('sys')), dia: num(get('dia')) };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(rec.date)) rec.date = today();
   if (rec.sys != null) rec.sys = Math.round(rec.sys);
   if (rec.dia != null) rec.dia = Math.round(rec.dia);
@@ -648,17 +656,30 @@ $('btnDaily').onclick = () => {
   toast('保存しました'); renderDaily();
 };
 $('btnPaste').onclick = async () => {
+  let txt;
   try {
-    const txt = await navigator.clipboard.readText();
-    const rec = parseImport(txt);
-    if (!rec) return toast('取り込める数値が見つかりませんでした');
-    applyImport(rec);
-  } catch (e) { toast('読み取れませんでした。下の欄に貼り付けてください'); }
+    if (!navigator.clipboard || !navigator.clipboard.readText) throw new Error('unsupported');
+    txt = await navigator.clipboard.readText();
+  } catch (e) {
+    $('importInfo').innerHTML = '⚠️ クリップボードを読めませんでした。ボタンを押したあと小さな<b>「ペースト」</b>が出たら、それを押してください。出ない時は、下の欄を長押しして「ペースト」してから「貼り付けた内容を取り込む」を押してください。';
+    return;
+  }
+  $('importText').value = txt || '';
+  const rec = parseImport(txt);
+  if (!rec) {
+    $('importInfo').textContent = txt ? '⚠️ 読み取った内容に数値が見つかりませんでした。上の欄の内容を確認してください。' : '⚠️ クリップボードが空でした。先にショートカットを実行してください。';
+    return;
+  }
+  $('importText').value = ''; $('importInfo').textContent = '';
+  applyImport(rec);
 };
 $('btnImportText').onclick = () => {
-  const rec = parseImport($('importText').value);
-  if (!rec) return toast('取り込める数値が見つかりませんでした');
-  $('importText').value = ''; applyImport(rec);
+  const txt = $('importText').value;
+  if (!txt.trim()) { $('importInfo').textContent = '⚠️ 欄が空です。長押しして「ペースト」してください。'; return; }
+  const rec = parseImport(txt);
+  if (!rec) { $('importInfo').textContent = '⚠️ 数値が見つかりませんでした。「w=72.4&t=36.5…」の形になっているか確認してください。'; return; }
+  $('importText').value = ''; $('importInfo').textContent = '';
+  applyImport(rec);
 };
 $('btnGymQuick').onclick = () => {
   const q = S.settings.quick;

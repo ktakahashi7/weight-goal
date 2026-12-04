@@ -206,8 +206,10 @@ code{background:#eef4f3;padding:2px 5px;border-radius:5px;font-size:13px;word-br
         <li>「ショートカット」アプリで ＋ を押し、新しいショートカットを作ります（名前の例：「体重を取り込む」）。</li>
         <li>アクション<b>「ヘルスケアサンプルを検索」</b>を追加し、種類＝<b>体重</b>、並び順＝<b>最新から</b>、制限＝<b>1</b> にします。</li>
         <li>同じアクションを<b>体温</b>、<b>血圧（収縮期）</b>、<b>血圧（拡張期）</b>の分もう3つ追加します。</li>
+        <li><b>大切：</b>4つの結果はどれも「ヘルスケアサンプル」という同じ名前になり、取り違えやすくなります。それぞれのアクションの下に<b>「変数を設定」</b>を追加し、変数名を <b>体重</b>・<b>体温</b>・<b>最高</b>・<b>最低</b> にしておくと確実です。</li>
         <li>アクション<b>「テキスト」</b>を追加し、次のように入力します。［ ］の部分は、それぞれの検索結果（変数）を選んで差し込みます。<br>
-          <code>w=[体重]&amp;t=[体温]&amp;sys=[収縮期]&amp;dia=[拡張期]</code></li>
+          <code>w=[体重]&amp;t=[体温]&amp;sys=[最高]&amp;dia=[最低]</code><br>
+          項目の間は必ず半角の <code>&amp;</code> でつなぎ、改行は入れないでください。</li>
         <li>アクション<b>「クリップボードにコピー」</b>を追加します。</li>
         <li>毎朝、ヘルスケアに入力したあとでショートカットを実行し、このアプリの「記録」タブで<b>「クリップボードから取り込む」</b>を押します。</li>
       </ol>
@@ -223,7 +225,7 @@ code{background:#eef4f3;padding:2px 5px;border-radius:5px;font-size:13px;word-br
       <input type="file" id="fileImport" accept="application/json,.json">
       <button class="danger" id="btnReset">すべてのデータを消す</button>
     </div>
-    <div class="muted" style="text-align:center;margin:10px 0">第1段階版 v2 · アプリの提案は目安です。治療中の方は医師に相談してください。</div>
+    <div class="muted" style="text-align:center;margin:10px 0">第1段階版 v3 · アプリの提案は目安です。治療中の方は医師に相談してください。</div>
   </section>
 </main>
 
@@ -553,29 +555,60 @@ function renderDaily() {
 }
 function parseImport(str) {
   if (!str) return null;
-  // 全角→半角、改行・空白の除去、URLの後ろだけ取り出す
+  // 全角→半角にして、URLなら「?」より後ろだけを使う
   str = String(str).normalize('NFKC').trim();
   try { str = decodeURIComponent(str); } catch (e) {}
   const q = str.includes('?') ? str.slice(str.indexOf('?') + 1) : str;
-  const get = key => {
-    const m = q.match(new RegExp('(?:^|[&\\s;,、])' + key + '\\s*[=:]\\s*([^&;\\n]*)', 'i'));
-    return m ? m[1] : null;
+  // 「キー=」の位置をすべて探し、次のキーが始まるまでをその値とする
+  const re = /(^|[^a-z])(d|w|t|sys|dia)\s*[=:]/gi;
+  const hits = []; let m;
+  while ((m = re.exec(q))) hits.push({ key: m[2].toLowerCase(), from: m.index + m[1].length, start: re.lastIndex });
+  if (!hits.length) return null;
+  const val = {};
+  hits.forEach((h, i) => { val[h.key] = q.slice(h.start, i + 1 < hits.length ? hits[i + 1].from : q.length); });
+  const warn = [];
+  const pick = (key, label, lo, hi) => {
+    const v = num(val[key]);
+    if (v == null) return null;
+    if (v < lo || v > hi) { warn.push(`${label}「${v}」は範囲外のため取り込みませんでした`); return null; }
+    return v;
   };
-  const rec = { date: (get('d') || '').trim().replace(/\//g, '-') || today(), w: num(get('w')), t: num(get('t')), sys: num(get('sys')), dia: num(get('dia')) };
+  const rec = {
+    date: (val.d || '').trim().replace(/\//g, '-').slice(0, 10),
+    w: pick('w', '体重', 30, 200),
+    t: pick('t', '体温', 34, 42),
+    sys: pick('sys', '最高血圧', 60, 260),
+    dia: pick('dia', '最低血圧', 30, 160)
+  };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(rec.date)) rec.date = today();
   if (rec.sys != null) rec.sys = Math.round(rec.sys);
   if (rec.dia != null) rec.dia = Math.round(rec.dia);
-  if ([rec.w, rec.t, rec.sys, rec.dia].every(v => v == null)) return null;
+  if (rec.sys != null && rec.dia != null && rec.dia >= rec.sys) {
+    warn.push(`血圧が ${rec.sys}/${rec.dia} で、最低が最高以上になっています。ショートカットの変数の順番を確認してください`);
+  }
+  if (rec.sys != null && rec.dia != null && rec.sys === rec.dia) { rec.dia = null; }
+  if ([rec.w, rec.t, rec.sys, rec.dia].every(v => v == null)) return warn.length ? { date: rec.date, _warn: warn, _empty: true } : null;
+  rec._warn = warn;
   return rec;
 }
-function applyImport(rec) {
-  upsert(S.daily, rec); save();
+function applyImport(rec, raw) {
+  const warn = rec._warn || [];
+  const info = $('importInfo');
+  const rawLine = raw ? '<div style="margin-top:4px">読み取った内容：<code>' + esc(raw.trim()) + '</code></div>' : '';
+  if (rec._empty) { if (info) info.innerHTML = warn.map(w => '⚠️ ' + esc(w)).join('<br>') + rawLine; return; }
+  const clean = { date: rec.date, w: rec.w, t: rec.t, sys: rec.sys, dia: rec.dia };
+  upsert(S.daily, clean); save();
   const parts = [];
-  if (rec.w != null) parts.push('体重' + f1(rec.w));
-  if (rec.t != null) parts.push('体温' + f1(rec.t));
-  if (rec.sys != null) parts.push('血圧' + rec.sys + '/' + (rec.dia ?? '–'));
-  toast(md(rec.date) + ' を取り込みました：' + parts.join('・'));
+  if (clean.w != null) parts.push('体重' + f1(clean.w));
+  if (clean.t != null) parts.push('体温' + f1(clean.t));
+  if (clean.sys != null) parts.push('血圧' + clean.sys + '/' + (clean.dia ?? '–'));
+  const missing = [['w', '体重'], ['t', '体温'], ['sys', '最高血圧'], ['dia', '最低血圧']].filter(([k]) => clean[k] == null).map(([, l]) => l);
+  toast(md(clean.date) + ' を取り込みました：' + parts.join('・'));
   renderAll();
+  const box = $('importInfo');
+  if (box) box.innerHTML = '✅ ' + esc(md(clean.date) + '：' + parts.join('・')) +
+    (missing.length ? '<br>（取り込まなかった項目：' + esc(missing.join('・')) + '）' : '') +
+    (warn.length ? '<br>' + warn.map(w => '⚠️ ' + esc(w)).join('<br>') : '') + rawLine;
 }
 
 /* ---------- 画面：ジム ---------- */
@@ -670,16 +703,16 @@ $('btnPaste').onclick = async () => {
     $('importInfo').textContent = txt ? '⚠️ 読み取った内容に数値が見つかりませんでした。上の欄の内容を確認してください。' : '⚠️ クリップボードが空でした。先にショートカットを実行してください。';
     return;
   }
-  $('importText').value = ''; $('importInfo').textContent = '';
-  applyImport(rec);
+  $('importText').value = '';
+  applyImport(rec, txt);
 };
 $('btnImportText').onclick = () => {
   const txt = $('importText').value;
   if (!txt.trim()) { $('importInfo').textContent = '⚠️ 欄が空です。長押しして「ペースト」してください。'; return; }
   const rec = parseImport(txt);
   if (!rec) { $('importInfo').textContent = '⚠️ 数値が見つかりませんでした。「w=72.4&t=36.5…」の形になっているか確認してください。'; return; }
-  $('importText').value = ''; $('importInfo').textContent = '';
-  applyImport(rec);
+  $('importText').value = '';
+  applyImport(rec, txt);
 };
 $('btnGymQuick').onclick = () => {
   const q = S.settings.quick;
@@ -766,7 +799,7 @@ let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTime
   if (location.search) {
     const rec = parseImport(location.search);
     history.replaceState(null, '', location.pathname);
-    if (rec) { upsert(S.daily, rec); save(); setTimeout(() => applyImport(rec), 300); }
+    if (rec) setTimeout(() => applyImport(rec), 300);
   }
   show('home');
   if ('serviceWorker' in navigator && location.protocol === 'https:') {

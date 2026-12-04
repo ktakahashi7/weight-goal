@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cut">
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="目標体重">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>目標体重アプリ</title>
+<style>
+:root{--bg:#f3f6f5;--card:#fff;--ink:#1d2b2a;--sub:#5d6f6d;--line:#dfe7e5;--main:#0f766e;--main2:#14b8a6;--warn:#c2410c;--good:#15803d;--blue:#2563eb;--red:#dc2626}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN",system-ui,sans-serif;font-size:17px;line-height:1.5}
+header{position:sticky;top:0;z-index:5;background:var(--main);color:#fff;padding:calc(env(safe-area-inset-top) + 10px) 16px 10px;font-weight:700;font-size:19px}
+main{padding:12px 12px calc(90px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
+.card{background:var(--card);border-radius:16px;padding:14px 16px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.card h2{font-size:16px;margin:0 0 8px;color:var(--main)}
+.big{font-size:40px;font-weight:800;line-height:1.1}
+.unit{font-size:16px;font-weight:600;color:var(--sub);margin-left:2px}
+.row{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.muted{color:var(--sub);font-size:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}
+.stat{background:#f6faf9;border-radius:12px;padding:8px}
+.stat b{display:block;font-size:20px}
+.stat span{font-size:12px;color:var(--sub)}
+.bar{height:14px;border-radius:7px;background:#e3ecea;overflow:hidden;margin:10px 0 4px}
+.bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--main2),var(--main));border-radius:7px}
+label{display:block;font-size:14px;color:var(--sub);margin:8px 0 3px}
+input,select,textarea{width:100%;font-size:18px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font-family:inherit}
+textarea{font-size:14px;min-height:70px}
+button{font-size:17px;font-weight:700;border:0;border-radius:12px;padding:12px 14px;background:var(--main);color:#fff;width:100%;margin-top:12px;font-family:inherit}
+button.sub{background:#e6f2f0;color:var(--main)}
+button.danger{background:#fdecec;color:var(--red)}
+button.mini{width:auto;padding:4px 10px;margin:0;font-size:13px;border-radius:8px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{flex:1;background:none;color:var(--sub);margin:0;border-radius:0;padding:8px 0 6px;font-size:12px;font-weight:600}
+nav button .ic{display:block;font-size:22px;line-height:1.1}
+nav button.on{color:var(--main)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:7px 4px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--sub);font-weight:600}
+canvas{width:100%;height:200px;display:block}
+.seg{display:flex;gap:6px;margin-bottom:6px}
+.seg button{margin:0;padding:5px 0;font-size:13px;background:#eef4f3;color:var(--sub)}
+.seg button.on{background:var(--main);color:#fff}
+.advice{margin:0;padding:0;list-style:none}
+.advice li{padding:9px 0 9px 30px;border-bottom:1px solid var(--line);position:relative;font-size:15px}
+.advice li:last-child{border-bottom:0}
+.advice li::before{position:absolute;left:2px;top:8px;font-size:18px}
+.advice li.good::before{content:"👍"}
+.advice li.tip::before{content:"💡"}
+.advice li.warn::before{content:"⚠️"}
+.legend{font-size:12px;color:var(--sub);display:flex;gap:12px;flex-wrap:wrap;margin-top:4px}
+.legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:4px}
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1d2b2a;color:#fff;padding:10px 18px;border-radius:20px;font-size:15px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:9;max-width:90%;text-align:center}
+.toast.show{opacity:1}
+.steps{padding-left:22px;margin:6px 0;font-size:15px}
+.steps li{margin-bottom:6px}
+code{background:#eef4f3;padding:2px 5px;border-radius:5px;font-size:13px;word-break:break-all}
+.delta-up{color:var(--warn);font-size:13px}
+.delta-down{color:var(--good);font-size:13px}
+.hide{display:none}
+</style>
+</head>
+<body>
+<header id="title">ホーム</header>
+<main>
+  <!-- ホーム -->
+  <section id="v-home"></section>
+
+  <!-- 毎日の記録 -->
+  <section id="v-daily" class="hide">
+    <div class="card">
+      <h2>ヘルスケアから取り込み</h2>
+      <div class="muted">ショートカットでコピーした内容を取り込みます（設定方法は「設定」タブ）。</div>
+      <button id="btnPaste">📋 クリップボードから取り込む</button>
+      <label>うまくいかない時は、ここに貼り付けてください</label>
+      <textarea id="importText" placeholder="w=72.4&t=36.5&sys=128&dia=80"></textarea>
+      <button class="sub" id="btnImportText">貼り付けた内容を取り込む</button>
+    </div>
+    <div class="card">
+      <h2>手入力</h2>
+      <label>日付</label><input type="date" id="dDate">
+      <div class="grid2">
+        <div><label>体重 (kg)</label><input type="number" inputmode="decimal" step="0.1" id="dW"></div>
+        <div><label>体温 (℃)</label><input type="number" inputmode="decimal" step="0.1" id="dT"></div>
+        <div><label>最高血圧</label><input type="number" inputmode="numeric" id="dSys"></div>
+        <div><label>最低血圧</label><input type="number" inputmode="numeric" id="dDia"></div>
+      </div>
+      <button id="btnDaily">保存</button>
+      <div class="muted" style="margin-top:6px">同じ日付に保存すると、入力した項目だけ上書きされます。</div>
+    </div>
+    <div class="card">
+      <h2>血圧の推移</h2>
+      <canvas id="cBP"></canvas>
+      <div class="legend"><span><i style="background:#dc2626"></i>最高</span><span><i style="background:#2563eb"></i>最低</span><span><i style="background:#9ca3af"></i>家庭血圧の目安 135/85</span></div>
+    </div>
+    <div class="card"><h2>最近の記録</h2><div id="dailyList"></div></div>
+  </section>
+
+  <!-- ジム -->
+  <section id="v-gym" class="hide">
+    <div class="card">
+      <h2>今日のジム</h2>
+      <button id="btnGymQuick">✅ いつものメニューで記録（今日）</button>
+      <div class="muted" style="margin-top:6px" id="quickDesc"></div>
+    </div>
+    <div class="card">
+      <h2>詳しく記録</h2>
+      <label>日付</label><input type="date" id="gDate">
+      <div class="grid2">
+        <div><label>ストレッチ (分)</label><input type="number" inputmode="numeric" id="gStretch" value="20"></div>
+        <div><label>筋トレ (分)</label><input type="number" inputmode="numeric" id="gStrength" value="20"></div>
+        <div><label>バイク (分)</label><input type="number" inputmode="numeric" id="gBike" value="30"></div>
+        <div><label>バイク消費 (kcal)</label><input type="number" inputmode="numeric" id="gBikeKcal" placeholder="画面の表示"></div>
+      </div>
+      <div class="muted" style="margin-top:6px">バイクの消費kcalは、マシンの表示があれば入れてください。空欄なら時間から自動で計算します。</div>
+      <button id="btnGym">保存</button>
+    </div>
+    <div class="card"><h2>運動の記録</h2><div id="gymList"></div></div>
+  </section>
+
+  <!-- 体組成 -->
+  <section id="v-body" class="hide">
+    <div class="card" id="bodyLatest"></div>
+    <div class="card">
+      <h2>体脂肪率と筋肉量の推移</h2>
+      <canvas id="cFat" style="height:150px"></canvas>
+      <div class="legend"><span><i style="background:#c2410c"></i>体脂肪率 (%)</span></div>
+      <canvas id="cMuscle" style="height:150px;margin-top:8px"></canvas>
+      <div class="legend"><span><i style="background:#0f766e"></i>筋肉量 (kg)</span></div>
+    </div>
+    <div class="card">
+      <h2>体組成計の結果を入力（月1回）</h2>
+      <label>測定日</label><input type="date" id="bDate">
+      <div class="grid2">
+        <div><label>体重 (kg)</label><input type="number" inputmode="decimal" step="0.1" id="bW"></div>
+        <div><label>体脂肪率 (%)</label><input type="number" inputmode="decimal" step="0.1" id="bFatPct"></div>
+        <div><label>脂肪量 (kg)</label><input type="number" inputmode="decimal" step="0.1" id="bFatKg"></div>
+        <div><label>除脂肪量 (kg)</label><input type="number" inputmode="decimal" step="0.1" id="bLean"></div>
+        <div><label>筋肉量 (kg)</label><input type="number" inputmode="decimal" step="0.1" id="bMuscle"></div>
+        <div><label>体水分率 (%)</label><input type="number" inputmode="decimal" step="0.1" id="bWater"></div>
+        <div><label>推定骨量 (kg)</label><input type="number" inputmode="decimal" step="0.1" id="bBone"></div>
+        <div><label>基礎代謝 (kcal)</label><input type="number" inputmode="numeric" id="bBmr"></div>
+        <div><label>内臓脂肪レベル</label><input type="number" inputmode="decimal" step="0.5" id="bVis"></div>
+        <div><label>BMI</label><input type="number" inputmode="decimal" step="0.1" id="bBmi"></div>
+      </div>
+      <button id="btnBody">保存</button>
+    </div>
+    <div class="card"><h2>測定の履歴</h2><div id="bodyList"></div></div>
+  </section>
+
+  <!-- 設定 -->
+  <section id="v-set" class="hide">
+    <div class="card">
+      <h2>目標とプロフィール</h2>
+      <div class="grid2">
+        <div><label>目標体重 (kg)</label><input type="number" inputmode="decimal" step="0.1" id="sTarget"></div>
+        <div><label>開始時の体重 (kg)</label><input type="number" inputmode="decimal" step="0.1" id="sStart"></div>
+        <div><label>身長 (cm)</label><input type="number" inputmode="decimal" step="0.1" id="sHeight"></div>
+        <div><label>年齢</label><input type="number" inputmode="numeric" id="sAge"></div>
+      </div>
+      <label>減量のペース（1日に減らすカロリー）</label>
+      <select id="sDeficit">
+        <option value="250">ゆっくり（−250kcal／月約1kg）</option>
+        <option value="400">ふつう（−400kcal／月約1.7kg）</option>
+        <option value="500">しっかり（−500kcal／月約2kg）</option>
+      </select>
+      <label>たんぱく質の目標（体重1kgあたり）</label>
+      <select id="sProtein">
+        <option value="1.0">1.0 g</option>
+        <option value="1.2">1.2 g（おすすめ）</option>
+        <option value="1.5">1.5 g</option>
+      </select>
+      <label>ジム以外の普段の活動量</label>
+      <select id="sLife">
+        <option value="1.2">少なめ（座っていることが多い）</option>
+        <option value="1.3">ふつう</option>
+        <option value="1.4">多め（よく歩く・家事や畑仕事が多い）</option>
+      </select>
+      <div class="grid2">
+        <div><label>ジムの目標（週）</label><input type="number" inputmode="numeric" id="sGymGoal"></div>
+        <div></div>
+      </div>
+      <label>いつものメニュー（分）</label>
+      <div class="grid4" style="text-align:left">
+        <div><label>ストレッチ</label><input type="number" inputmode="numeric" id="sQs"></div>
+        <div><label>筋トレ</label><input type="number" inputmode="numeric" id="sQm"></div>
+        <div><label>バイク</label><input type="number" inputmode="numeric" id="sQb"></div>
+        <div></div>
+      </div>
+      <button id="btnSet">設定を保存</button>
+    </div>
+
+    <div class="card">
+      <h2>ヘルスケアから取り込むショートカットの作り方</h2>
+      <div class="muted">PWAは「ヘルスケア」を直接読めないので、iPhoneの「ショートカット」アプリで値をコピーし、このアプリに貼り付けます。</div>
+      <ol class="steps">
+        <li>「ショートカット」アプリで ＋ を押し、新しいショートカットを作ります（名前の例：「体重を取り込む」）。</li>
+        <li>アクション<b>「ヘルスケアサンプルを検索」</b>を追加し、種類＝<b>体重</b>、並び順＝<b>最新から</b>、制限＝<b>1</b> にします。</li>
+        <li>同じアクションを<b>体温</b>、<b>血圧（収縮期）</b>、<b>血圧（拡張期）</b>の分もう3つ追加します。</li>
+        <li>アクション<b>「テキスト」</b>を追加し、次のように入力します。［ ］の部分は、それぞれの検索結果（変数）を選んで差し込みます。<br>
+          <code>w=[体重]&amp;t=[体温]&amp;sys=[収縮期]&amp;dia=[拡張期]</code></li>
+        <li>アクション<b>「クリップボードにコピー」</b>を追加します。</li>
+        <li>毎朝、ヘルスケアに入力したあとでショートカットを実行し、このアプリの「記録」タブで<b>「クリップボードから取り込む」</b>を押します。</li>
+      </ol>
+      <div class="muted">「kg」や「℃」などの単位が付いていても、数字だけを読み取ります。値がない項目は空のままでかまいません。日付を指定したい時は <code>d=2026-12-04&amp;</code> を先頭に付けます。</div>
+      <div class="muted" style="margin-top:8px">Safariで使っている場合は、「テキスト」の内容を次のURLの後ろに付けて「URLを開く」でも取り込めます：<br><code id="baseUrl"></code></div>
+    </div>
+
+    <div class="card">
+      <h2>データの保存</h2>
+      <div class="muted">データはこのスマホの中だけに保存されます。機種変更に備えて、ときどき書き出しておくと安心です。</div>
+      <button class="sub" id="btnExport">データを書き出す（ファイル）</button>
+      <label>書き出したファイルから戻す</label>
+      <input type="file" id="fileImport" accept="application/json,.json">
+      <button class="danger" id="btnReset">すべてのデータを消す</button>
+    </div>
+    <div class="muted" style="text-align:center;margin:10px 0">第1段階版 · アプリの提案は目安です。治療中の方は医師に相談してください。</div>
+  </section>
+</main>
+
+<nav>
+  <button data-v="home" class="on"><span class="ic">🏠</span>ホーム</button>
+  <button data-v="daily"><span class="ic">📝</span>記録</button>
+  <button data-v="gym"><span class="ic">🚴</span>ジム</button>
+  <button data-v="body"><span class="ic">📊</span>体組成</button>
+  <button data-v="set"><span class="ic">⚙️</span>設定</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const KEY = 'weight-goal-app-v1';
+const DEFAULT = {
+  settings: { targetWeight: 68, startWeight: 72.9, height: 176, age: 66, sex: 'male',
+    deficit: 400, proteinPerKg: 1.2, lifeFactor: 1.3, gymGoal: 4, quick: { stretch: 20, strength: 20, bike: 30 } },
+  daily: [],
+  gym: [],
+  body: [{ date: '2026-11-30', w: 72.9, fatPct: 22.1, fatKg: 16.1, leanKg: 56.8, muscleKg: 53.9,
+    waterPct: 52.5, bone: 2.9, bmr: 1550, visceral: 13, bmi: 23.5 }]
+};
+const clone = o => JSON.parse(JSON.stringify(o));
+
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && s.settings) {
+      const d = clone(DEFAULT);
+      return { settings: Object.assign(d.settings, s.settings), daily: s.daily || [], gym: s.gym || [], body: s.body || [] };
+    }
+  } catch (e) {}
+  return clone(DEFAULT);
+}
+let S = load();
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); }
+  catch (e) { toast('保存できませんでした'); }
+}
+
+/* ---------- 便利関数 ---------- */
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const today = () => ymd(new Date());
+const toMs = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
+const DAY = 864e5;
+const md = s => { const p = s.split('-'); return (+p[1]) + '/' + (+p[2]); };
+const wd = s => '日月火水木金土'[new Date(toMs(s)).getDay()];
+const num = v => {
+  if (v == null || v === '') return null;
+  const n = parseFloat(String(v).replace(/,/g, '.').replace(/[^\d.\-]/g, ''));
+  return isFinite(n) ? n : null;
+};
+const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+const f1 = v => v == null ? '–' : (Math.round(v * 10) / 10).toFixed(1);
+const f0 = v => v == null ? '–' : Math.round(v).toLocaleString();
+const byDate = (a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2400); }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+/* ---------- データ操作 ---------- */
+function upsert(list, rec) {
+  const i = list.findIndex(r => r.date === rec.date);
+  if (i >= 0) { for (const k in rec) if (rec[k] != null) list[i][k] = rec[k]; }
+  else list.push(rec);
+  list.sort(byDate);
+}
+function weightSeries() {
+  const m = new Map();
+  S.body.forEach(b => { if (b.w != null) m.set(b.date, b.w); });
+  S.daily.forEach(d => { if (d.w != null) m.set(d.date, d.w); });
+  return [...m].map(([date, w]) => ({ date, w })).sort(byDate);
+}
+function latestWeight() { const s = weightSeries(); return s.length ? s[s.length - 1] : null; }
+function avgWeight(endMs, days) {
+  const pts = weightSeries().filter(p => { const t = toMs(p.date); return t <= endMs && t > endMs - days * DAY; });
+  return avg(pts.map(p => p.w));
+}
+function currentWeight() {
+  const l = latestWeight(); if (!l) return null;
+  return avgWeight(toMs(l.date), 7);
+}
+function latestBody() { return S.body.length ? S.body[S.body.length - 1] : null; }
+function bmr() {
+  const b = latestBody();
+  if (b && b.bmr) return b.bmr;
+  const w = currentWeight() || S.settings.startWeight, st = S.settings;
+  return 10 * w + 6.25 * st.height - 5 * st.age + 5; // Mifflin-St Jeor（男性）
+}
+// 運動で増える消費カロリー（安静時ぶんを除いた正味）
+function gymKcal(g) {
+  const W = currentWeight() || S.settings.startWeight;
+  const net = (met, min) => (met - 1) * W * (min || 0) / 60 * 1.05;
+  const bike = g.bikeKcal ? Math.max(0, g.bikeKcal - W * (g.bike || 0) / 60 * 1.05) : net(5.5, g.bike);
+  return Math.round(net(2.3, g.stretch) + net(3.5, g.strength) + bike);
+}
+function exercisePerDay() {
+  if (!S.gym.length) {
+    const q = S.settings.quick;
+    return gymKcal(q) * S.settings.gymGoal / 7; // 記録がない間は「いつもの」を目標回数で計算
+  }
+  const now = toMs(today());
+  const first = toMs(S.gym[0].date);
+  const period = Math.max(7, Math.min(28, Math.round((now - first) / DAY) + 1));
+  const sum = S.gym.filter(g => toMs(g.date) > now - period * DAY).reduce((s, g) => s + gymKcal(g), 0);
+  return sum / period;
+}
+function plan() {
+  const st = S.settings;
+  const w = currentWeight() || st.startWeight;
+  const base = bmr();
+  const ex = exercisePerDay();
+  const tdee = base * st.lifeFactor + ex;
+  let intake = tdee - st.deficit;
+  const floor = Math.max(base, 1500);
+  const capped = intake < floor;
+  if (capped) intake = floor;
+  intake = Math.round(intake / 10) * 10;
+  const protein = Math.round(w * st.proteinPerKg);
+  const fat = Math.round(intake * 0.25 / 9);
+  const carb = Math.max(0, Math.round((intake - protein * 4 - fat * 9) / 4));
+  const realDeficit = tdee - intake;
+  const pacePerWeek = realDeficit * 7 / 7200;
+  return { w, base, ex, tdee, intake, protein, fat, carb, pacePerWeek, capped };
+}
+// 直近28日の体重の傾き（kg/週）
+function trendPerWeek() {
+  const now = toMs(today());
+  const pts = S.daily.filter(d => d.w != null && toMs(d.date) > now - 28 * DAY);
+  if (pts.length < 6) return null;
+  const xs = pts.map(p => (toMs(p.date) - now) / DAY), ys = pts.map(p => p.w);
+  const mx = avg(xs), my = avg(ys);
+  let a = 0, b = 0;
+  xs.forEach((x, i) => { a += (x - mx) * (ys[i] - my); b += (x - mx) * (x - mx); });
+  if (b < 50) return null; // 期間が短すぎる
+  return a / b * 7;
+}
+
+/* ---------- アドバイス（第1段階はルールで判定） ---------- */
+function advice(p) {
+  const st = S.settings, out = [];
+  const now = toMs(today());
+  const gym7 = S.gym.filter(g => toMs(g.date) > now - 7 * DAY).length;
+  if (S.gym.length) {
+    if (gym7 >= st.gymGoal) out.push(['good', `この7日間でジムに${gym7}回行けました。目標の週${st.gymGoal}回を達成しています。`]);
+    else out.push(['tip', `この7日間のジムは${gym7}回です。あと${st.gymGoal - gym7}回行けると目標の週${st.gymGoal}回になります。`]);
+  }
+  const a1 = avgWeight(now, 7), a0 = avgWeight(now - 7 * DAY, 7);
+  const n1 = S.daily.filter(d => d.w != null && toMs(d.date) > now - 7 * DAY).length;
+  const n0 = S.daily.filter(d => d.w != null && toMs(d.date) > now - 14 * DAY && toMs(d.date) <= now - 7 * DAY).length;
+  if (n1 >= 3 && n0 >= 3) {
+    const diff = a1 - a0;
+    if (diff <= -1.0) out.push(['warn', `1週間で${f1(-diff)}kg減っていて、ペースが速すぎます。筋肉が落ちないよう、主食を少し戻してたんぱく質をしっかりとりましょう。`]);
+    else if (diff <= -0.15) out.push(['good', `7日平均が先週より${f1(-diff)}kg減りました。いいペースです。`]);
+    else if (diff >= 0.3) out.push(['tip', `7日平均が先週より${f1(diff)}kg増えています。夕食の主食を少し減らすか、バイクを10分延ばしてみましょう。`]);
+    else out.push(['tip', '先週とほぼ同じ体重です。1日の目安カロリーを意識して続けましょう。']);
+  } else {
+    out.push(['tip', '毎日の体重を記録すると、ここに先週との比較が出ます。']);
+  }
+  const bodies = S.body;
+  if (bodies.length >= 2) {
+    const L = bodies[bodies.length - 1], P = bodies[bodies.length - 2];
+    if (L.muscleKg != null && P.muscleKg != null) {
+      const dm = L.muscleKg - P.muscleKg;
+      if (dm <= -0.5) out.push(['warn', `前回の測定より筋肉量が${f1(-dm)}kg減っています。たんぱく質を毎食とり、筋トレの負荷を少し上げましょう。`]);
+      else if (dm >= 0) out.push(['good', '筋肉量を保てています。この調子で筋トレを続けましょう。']);
+    }
+  }
+  const lb = latestBody();
+  if (lb && lb.visceral != null && lb.visceral >= 10) out.push(['tip', `内臓脂肪レベルは${lb.visceral}です。9以下（標準）が目標で、バイクのような有酸素運動が特に効果的です。`]);
+  out.push(['tip', `たんぱく質は1日${p.protein}gが目安です。毎食、肉・魚・卵・大豆製品のどれかを手のひら1枚分とりましょう。`]);
+  const bp = S.daily.filter(d => d.sys != null && toMs(d.date) > now - 7 * DAY);
+  if (bp.length >= 3) {
+    const s = avg(bp.map(d => d.sys)), d = avg(bp.filter(x => x.dia != null).map(x => x.dia));
+    if (s >= 135 || (d != null && d >= 85)) out.push(['warn', `この7日間の血圧の平均は${f0(s)}/${f0(d)}です。家庭血圧の目安（135/85）を超えているので、かかりつけ医に相談してください。`]);
+  }
+  if (p.capped) out.push(['tip', 'これ以上カロリーを減らすと体に負担がかかるため、目安は下限で止めています。運動で調整しましょう。']);
+  return out;
+}
+
+/* ---------- グラフ ---------- */
+function drawChart(cv, series, opt = {}) {
+  const dpr = window.devicePixelRatio || 1;
+  const W = cv.clientWidth, H = cv.clientHeight;
+  if (!W) return;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const c = cv.getContext('2d'); c.scale(dpr, dpr); c.clearRect(0, 0, W, H);
+  const all = series.flatMap(s => s.pts);
+  const refs = opt.refs || [];
+  if (!all.length) { c.fillStyle = '#9aa8a6'; c.font = '14px sans-serif'; c.textAlign = 'center'; c.fillText('まだ記録がありません', W / 2, H / 2); return; }
+  let x0 = opt.xMin != null ? opt.xMin : Math.min(...all.map(p => p.x));
+  let x1 = Math.max(...all.map(p => p.x), x0 + DAY);
+  if (x1 - x0 < 6 * DAY) x0 = x1 - 6 * DAY;
+  const ys = all.map(p => p.y).concat(refs.map(r => r.y));
+  let y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const padY = Math.max((y1 - y0) * 0.15, opt.minPad || 0.5);
+  y0 -= padY; y1 += padY;
+  const L = 38, R = 20, T = 8, B = 22;
+  const X = x => L + (x - x0) / (x1 - x0) * (W - L - R);
+  const Y = y => T + (1 - (y - y0) / (y1 - y0)) * (H - T - B);
+  c.font = '11px sans-serif'; c.fillStyle = '#7c8b89'; c.strokeStyle = '#e8eeed'; c.lineWidth = 1;
+  const step = niceStep((y1 - y0) / 4);
+  c.textAlign = 'right'; c.textBaseline = 'middle';
+  for (let v = Math.ceil(y0 / step) * step; v <= y1; v += step) {
+    c.beginPath(); c.moveTo(L, Y(v)); c.lineTo(W - R, Y(v)); c.stroke();
+    c.fillText(step < 1 ? v.toFixed(1) : Math.round(v), L - 4, Y(v));
+  }
+  c.textAlign = 'center'; c.textBaseline = 'top';
+  const span = (x1 - x0) / DAY, ticks = 4;
+  for (let i = 0; i <= ticks; i++) {
+    const x = x0 + (x1 - x0) * i / ticks;
+    const d = new Date(x);
+    c.fillText(span > 120 ? (d.getFullYear() % 100) + '/' + (d.getMonth() + 1) : (d.getMonth() + 1) + '/' + d.getDate(), X(x), H - B + 5);
+  }
+  refs.forEach(r => {
+    c.save(); c.setLineDash([5, 4]); c.strokeStyle = r.color; c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(L, Y(r.y)); c.lineTo(W - R, Y(r.y)); c.stroke(); c.restore();
+    if (r.label) { c.fillStyle = r.color; c.textAlign = 'left'; c.textBaseline = 'bottom'; c.fillText(r.label, L + 4, Y(r.y) - 2); }
+  });
+  series.forEach(s => {
+    const pts = s.pts.filter(p => p.x >= x0);
+    c.strokeStyle = s.color; c.fillStyle = s.color; c.lineWidth = s.width || 2;
+    if (s.line !== false && pts.length > 1) {
+      c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(X(p.x), Y(p.y)) : c.moveTo(X(p.x), Y(p.y))); c.stroke();
+    }
+    if (s.dots !== false) pts.forEach(p => { c.beginPath(); c.arc(X(p.x), Y(p.y), s.r || 3, 0, 7); c.fill(); });
+  });
+}
+function niceStep(raw) {
+  const p = Math.pow(10, Math.floor(Math.log10(raw))), n = raw / p;
+  return (n < 1.5 ? 1 : n < 3 ? 2 : n < 7 ? 5 : 10) * p;
+}
+let range = 30;
+
+/* ---------- 画面：ホーム ---------- */
+function renderHome() {
+  const st = S.settings, p = plan(), lw = latestWeight();
+  const cur = currentWeight();
+  const remain = cur != null ? cur - st.targetWeight : null;
+  const total = st.startWeight - st.targetWeight;
+  const prog = cur != null && total > 0 ? Math.min(100, Math.max(0, (st.startWeight - cur) / total * 100)) : 0;
+  const trend = trendPerWeek();
+  let eta = '';
+  if (remain != null && remain <= 0) eta = '🎉 目標体重に到達しました！体重を保つことを目標にしましょう。';
+  else if (remain != null) {
+    const pace = trend != null && trend < -0.05 ? -trend : p.pacePerWeek;
+    const weeks = remain / pace;
+    const d = new Date(Date.now() + weeks * 7 * DAY);
+    eta = `${trend != null && trend < -0.05 ? '今のペース' : '目安のペース'}（週${f1(pace)}kg）なら、${d.getFullYear()}年${d.getMonth() + 1}月ごろに到達します。`;
+  }
+  const now = toMs(today());
+  const gym7 = S.gym.filter(g => toMs(g.date) > now - 7 * DAY);
+  const gymK = gym7.reduce((s, g) => s + gymKcal(g), 0);
+  const lastD = [...S.daily].reverse().find(d => d.sys != null || d.t != null);
+  const adv = advice(p);
+
+  $('v-home').innerHTML = `
+  <div class="card">
+    <h2>目標まで</h2>
+    <div class="row"><span class="big">${f1(cur)}</span><span class="unit">kg</span><span class="muted">（7日平均）</span></div>
+    <div class="muted">最新 ${lw ? f1(lw.w) + 'kg（' + md(lw.date) + '）' : '–'}　目標 <b>${f1(st.targetWeight)}kg</b>　あと <b>${remain != null ? f1(Math.max(0, remain)) : '–'}kg</b></div>
+    <div class="bar"><i style="width:${prog}%"></i></div>
+    <div class="muted" style="display:flex;justify-content:space-between"><span>開始 ${f1(st.startWeight)}kg</span><span>${Math.round(prog)}%</span><span>目標 ${f1(st.targetWeight)}kg</span></div>
+    <div style="margin-top:8px;font-size:15px">${eta}</div>
+  </div>
+  <div class="card">
+    <h2>1日の食事の目安</h2>
+    <div class="row"><span class="big">${f0(p.intake)}</span><span class="unit">kcal</span></div>
+    <div class="grid4" style="grid-template-columns:repeat(3,1fr);margin-top:8px">
+      <div class="stat"><b>${p.protein}g</b><span>たんぱく質</span></div>
+      <div class="stat"><b>${p.fat}g</b><span>脂質</span></div>
+      <div class="stat"><b>${p.carb}g</b><span>炭水化物</span></div>
+    </div>
+    <div class="muted" style="margin-top:8px">計算：基礎代謝 ${f0(p.base)} × 活動 ${st.lifeFactor} ＋ 運動 平均${f0(p.ex)}／日 ＝ 消費 約${f0(p.tdee)}kcal　−　${f0(p.tdee - p.intake)}kcal</div>
+  </div>
+  <div class="card">
+    <h2>体重の推移</h2>
+    <div class="seg">${[[30, '1か月'], [90, '3か月'], [0, '全期間']].map(([v, t]) => `<button data-r="${v}" class="${range === v ? 'on' : ''}">${t}</button>`).join('')}</div>
+    <canvas id="cW"></canvas>
+    <div class="legend"><span><i style="background:#94a3b8"></i>毎日の体重</span><span><i style="background:#0f766e"></i>7日平均</span><span><i style="background:#c2410c"></i>目標</span></div>
+  </div>
+  <div class="card">
+    <h2>アドバイス</h2>
+    <ul class="advice">${adv.map(([k, t]) => `<li class="${k}">${esc(t)}</li>`).join('')}</ul>
+  </div>
+  <div class="card">
+    <h2>この7日間</h2>
+    <div class="grid4">
+      <div class="stat"><b>${gym7.length}/${st.gymGoal}</b><span>ジム</span></div>
+      <div class="stat"><b>${f0(gymK)}</b><span>運動kcal</span></div>
+      <div class="stat"><b>${lastD && lastD.sys != null ? lastD.sys + '/' + (lastD.dia ?? '–') : '–'}</b><span>血圧</span></div>
+      <div class="stat"><b>${lastD && lastD.t != null ? f1(lastD.t) : '–'}</b><span>体温</span></div>
+    </div>
+  </div>`;
+  document.querySelectorAll('#v-home .seg button').forEach(b => b.onclick = () => { range = +b.dataset.r; renderHome(); });
+  requestAnimationFrame(drawWeight);
+}
+function drawWeight() {
+  const cv = $('cW'); if (!cv) return;
+  const s = weightSeries().map(p => ({ x: toMs(p.date), y: p.w }));
+  const ma = s.map(p => ({ x: p.x, y: avg(s.filter(q => q.x <= p.x && q.x > p.x - 7 * DAY).map(q => q.y)) }));
+  const xMin = range ? toMs(today()) - range * DAY : null;
+  drawChart(cv, [
+    { pts: s, color: '#94a3b8', line: false, r: 2.5 },
+    { pts: ma, color: '#0f766e', dots: false, width: 2.5 }
+  ], { xMin, refs: [{ y: S.settings.targetWeight, color: '#c2410c', label: '目標 ' + f1(S.settings.targetWeight) }] });
+}
+
+/* ---------- 画面：記録 ---------- */
+function renderDaily() {
+  $('dDate').value = $('dDate').value || today();
+  const rows = [...S.daily].reverse().slice(0, 21);
+  $('dailyList').innerHTML = rows.length ? `<table><tr><th>日付</th><th>体重</th><th>体温</th><th>血圧</th><th></th></tr>${rows.map(d =>
+    `<tr><td>${md(d.date)}(${wd(d.date)})</td><td>${d.w != null ? f1(d.w) : '–'}</td><td>${d.t != null ? f1(d.t) : '–'}</td><td>${d.sys != null ? d.sys + '/' + (d.dia ?? '–') : '–'}</td><td><button class="mini sub" data-del-daily="${d.date}">削除</button></td></tr>`).join('')}</table>`
+    : '<div class="muted">まだ記録がありません。</div>';
+  requestAnimationFrame(() => {
+    const pts = S.daily.filter(d => d.sys != null);
+    drawChart($('cBP'), [
+      { pts: pts.map(d => ({ x: toMs(d.date), y: d.sys })), color: '#dc2626' },
+      { pts: pts.filter(d => d.dia != null).map(d => ({ x: toMs(d.date), y: d.dia })), color: '#2563eb' }
+    ], { xMin: toMs(today()) - 30 * DAY, minPad: 5, refs: [{ y: 135, color: '#9ca3af' }, { y: 85, color: '#9ca3af' }] });
+  });
+}
+function parseImport(str) {
+  if (!str) return null;
+  str = String(str).trim();
+  const q = str.includes('?') ? str.slice(str.indexOf('?') + 1) : str;
+  const p = new URLSearchParams(q.replace(/\s+/g, ''));
+  const rec = { date: p.get('d') || today(), w: num(p.get('w')), t: num(p.get('t')), sys: num(p.get('sys')), dia: num(p.get('dia')) };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(rec.date)) rec.date = today();
+  if (rec.sys != null) rec.sys = Math.round(rec.sys);
+  if (rec.dia != null) rec.dia = Math.round(rec.dia);
+  if ([rec.w, rec.t, rec.sys, rec.dia].every(v => v == null)) return null;
+  return rec;
+}
+function applyImport(rec) {
+  upsert(S.daily, rec); save();
+  const parts = [];
+  if (rec.w != null) parts.push('体重' + f1(rec.w));
+  if (rec.t != null) parts.push('体温' + f1(rec.t));
+  if (rec.sys != null) parts.push('血圧' + rec.sys + '/' + (rec.dia ?? '–'));
+  toast(md(rec.date) + ' を取り込みました：' + parts.join('・'));
+  renderAll();
+}
+
+/* ---------- 画面：ジム ---------- */
+function renderGym() {
+  $('gDate').value = $('gDate').value || today();
+  const q = S.settings.quick;
+  $('quickDesc').textContent = `ストレッチ${q.stretch}分・筋トレ${q.strength}分・バイク${q.bike}分（約${gymKcal(q)}kcal）。メニューは「設定」で変えられます。`;
+  const rows = [...S.gym].reverse().slice(0, 30);
+  $('gymList').innerHTML = rows.length ? `<table><tr><th>日付</th><th>ストレッチ</th><th>筋トレ</th><th>バイク</th><th>kcal</th><th></th></tr>${rows.map(g =>
+    `<tr><td>${md(g.date)}(${wd(g.date)})</td><td>${g.stretch || 0}分</td><td>${g.strength || 0}分</td><td>${g.bike || 0}分</td><td>${gymKcal(g)}</td><td><button class="mini sub" data-del-gym="${g.date}">削除</button></td></tr>`).join('')}</table>
+    <div class="muted" style="margin-top:6px">kcalは、運動によって増えた消費カロリーの目安です。</div>`
+    : '<div class="muted">まだ記録がありません。</div>';
+}
+
+/* ---------- 画面：体組成 ---------- */
+function renderBody() {
+  $('bDate').value = $('bDate').value || today();
+  const L = latestBody(), P = S.body.length > 1 ? S.body[S.body.length - 2] : null;
+  const delta = (k, goodDown) => {
+    if (!P || L[k] == null || P[k] == null) return '';
+    const d = L[k] - P[k]; if (Math.abs(d) < 0.05) return '<span class="muted">±0</span>';
+    const good = goodDown ? d < 0 : d > 0;
+    return `<span class="${good ? 'delta-down' : 'delta-up'}">${d > 0 ? '+' : ''}${f1(d)}</span>`;
+  };
+  $('bodyLatest').innerHTML = L ? `<h2>最新の測定（${L.date.replace(/-/g, '/')}）</h2>
+    <div class="grid2">
+      <div class="stat"><b>${f1(L.w)}kg ${delta('w', true)}</b><span>体重</span></div>
+      <div class="stat"><b>${f1(L.fatPct)}% ${delta('fatPct', true)}</b><span>体脂肪率（標準 14.0〜24.9）</span></div>
+      <div class="stat"><b>${f1(L.muscleKg)}kg ${delta('muscleKg', false)}</b><span>筋肉量</span></div>
+      <div class="stat"><b>${L.visceral ?? '–'} ${delta('visceral', true)}</b><span>内臓脂肪レベル（標準 9以下）</span></div>
+      <div class="stat"><b>${f0(L.bmr)} ${delta('bmr', false)}</b><span>基礎代謝 kcal</span></div>
+      <div class="stat"><b>${f1(L.bmi)} ${delta('bmi', true)}</b><span>BMI</span></div>
+    </div>${P ? '<div class="muted" style="margin-top:6px">色付きの数字は前回との差です（緑＝よい方向）。</div>' : ''}` : '<h2>最新の測定</h2><div class="muted">まだ記録がありません。</div>';
+  const rows = [...S.body].reverse();
+  $('bodyList').innerHTML = rows.length ? `<table><tr><th>測定日</th><th>体重</th><th>体脂肪</th><th>筋肉</th><th>内臓</th><th></th></tr>${rows.map(b =>
+    `<tr><td>${b.date.replace(/-/g, '/')}</td><td>${f1(b.w)}</td><td>${f1(b.fatPct)}%</td><td>${f1(b.muscleKg)}</td><td>${b.visceral ?? '–'}</td><td><button class="mini sub" data-edit-body="${b.date}">編集</button> <button class="mini sub" data-del-body="${b.date}">削除</button></td></tr>`).join('')}</table>` : '';
+  requestAnimationFrame(() => {
+    drawChart($('cFat'), [{ pts: S.body.filter(b => b.fatPct != null).map(b => ({ x: toMs(b.date), y: b.fatPct })), color: '#c2410c' }], { minPad: 1 });
+    drawChart($('cMuscle'), [{ pts: S.body.filter(b => b.muscleKg != null).map(b => ({ x: toMs(b.date), y: b.muscleKg })), color: '#0f766e' }], { minPad: 1 });
+  });
+}
+const BODY_FIELDS = { bW: 'w', bFatPct: 'fatPct', bFatKg: 'fatKg', bLean: 'leanKg', bMuscle: 'muscleKg', bWater: 'waterPct', bBone: 'bone', bBmr: 'bmr', bVis: 'visceral', bBmi: 'bmi' };
+
+/* ---------- 画面：設定 ---------- */
+function renderSet() {
+  const st = S.settings;
+  $('sTarget').value = st.targetWeight; $('sStart').value = st.startWeight;
+  $('sHeight').value = st.height; $('sAge').value = st.age;
+  $('sDeficit').value = String(st.deficit); $('sProtein').value = st.proteinPerKg.toFixed(1);
+  $('sLife').value = st.lifeFactor.toFixed(1); $('sGymGoal').value = st.gymGoal;
+  $('sQs').value = st.quick.stretch; $('sQm').value = st.quick.strength; $('sQb').value = st.quick.bike;
+  $('baseUrl').textContent = location.origin + location.pathname + '?';
+}
+
+/* ---------- 画面切り替え ---------- */
+const TITLES = { home: 'ホーム', daily: '毎日の記録', gym: 'ジムの記録', body: '体組成', set: '設定' };
+let view = 'home';
+function show(v) {
+  view = v;
+  Object.keys(TITLES).forEach(k => $('v-' + k).classList.toggle('hide', k !== v));
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  $('title').textContent = TITLES[v];
+  window.scrollTo(0, 0);
+  renderView();
+}
+function renderView() { ({ home: renderHome, daily: renderDaily, gym: renderGym, body: renderBody, set: renderSet })[view](); }
+function renderAll() { renderView(); }
+
+/* ---------- イベント ---------- */
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.v));
+
+$('btnDaily').onclick = () => {
+  const rec = { date: $('dDate').value || today(), w: num($('dW').value), t: num($('dT').value), sys: num($('dSys').value), dia: num($('dDia').value) };
+  if ([rec.w, rec.t, rec.sys, rec.dia].every(v => v == null)) return toast('数値を入力してください');
+  if (rec.w != null && (rec.w < 30 || rec.w > 200)) return toast('体重の値を確認してください');
+  upsert(S.daily, rec); save();
+  ['dW', 'dT', 'dSys', 'dDia'].forEach(id => $(id).value = '');
+  toast('保存しました'); renderDaily();
+};
+$('btnPaste').onclick = async () => {
+  try {
+    const txt = await navigator.clipboard.readText();
+    const rec = parseImport(txt);
+    if (!rec) return toast('取り込める数値が見つかりませんでした');
+    applyImport(rec);
+  } catch (e) { toast('読み取れませんでした。下の欄に貼り付けてください'); }
+};
+$('btnImportText').onclick = () => {
+  const rec = parseImport($('importText').value);
+  if (!rec) return toast('取り込める数値が見つかりませんでした');
+  $('importText').value = ''; applyImport(rec);
+};
+$('btnGymQuick').onclick = () => {
+  const q = S.settings.quick;
+  upsert(S.gym, { date: today(), stretch: q.stretch, strength: q.strength, bike: q.bike, bikeKcal: null });
+  save(); toast('今日のジムを記録しました。おつかれさまでした！'); renderGym();
+};
+$('btnGym').onclick = () => {
+  const g = { date: $('gDate').value || today(), stretch: num($('gStretch').value) || 0, strength: num($('gStrength').value) || 0, bike: num($('gBike').value) || 0, bikeKcal: num($('gBikeKcal').value) };
+  const i = S.gym.findIndex(r => r.date === g.date);
+  if (i >= 0) S.gym[i] = g; else { S.gym.push(g); S.gym.sort(byDate); }
+  save(); $('gBikeKcal').value = ''; toast('保存しました'); renderGym();
+};
+$('btnBody').onclick = () => {
+  const b = { date: $('bDate').value || today() };
+  for (const id in BODY_FIELDS) b[BODY_FIELDS[id]] = num($(id).value);
+  if (b.w == null) return toast('体重は必ず入力してください');
+  const i = S.body.findIndex(r => r.date === b.date);
+  if (i >= 0) S.body[i] = b; else { S.body.push(b); S.body.sort(byDate); }
+  save(); for (const id in BODY_FIELDS) $(id).value = '';
+  toast('保存しました'); renderBody();
+};
+$('btnSet').onclick = () => {
+  const st = S.settings;
+  const t = num($('sTarget').value);
+  if (t == null || t < 30 || t > 200) return toast('目標体重を確認してください');
+  st.targetWeight = t;
+  st.startWeight = num($('sStart').value) ?? st.startWeight;
+  st.height = num($('sHeight').value) ?? st.height;
+  st.age = num($('sAge').value) ?? st.age;
+  st.deficit = +$('sDeficit').value;
+  st.proteinPerKg = +$('sProtein').value;
+  st.lifeFactor = +$('sLife').value;
+  st.gymGoal = Math.max(1, Math.min(7, num($('sGymGoal').value) || 4));
+  st.quick = { stretch: num($('sQs').value) || 0, strength: num($('sQm').value) || 0, bike: num($('sQb').value) || 0 };
+  save(); toast('設定を保存しました');
+};
+document.addEventListener('click', e => {
+  const t = e.target;
+  const del = (list, key, label) => {
+    if (!confirm(md(key) + ' の' + label + 'を削除しますか？')) return false;
+    const i = list.findIndex(r => r.date === key); if (i >= 0) list.splice(i, 1); save(); return true;
+  };
+  if (t.dataset.delDaily && del(S.daily, t.dataset.delDaily, '記録')) renderDaily();
+  if (t.dataset.delGym && del(S.gym, t.dataset.delGym, 'ジム記録')) renderGym();
+  if (t.dataset.delBody && del(S.body, t.dataset.delBody, '測定')) renderBody();
+  if (t.dataset.editBody) {
+    const b = S.body.find(r => r.date === t.dataset.editBody); if (!b) return;
+    $('bDate').value = b.date;
+    for (const id in BODY_FIELDS) $(id).value = b[BODY_FIELDS[id]] ?? '';
+    $('bDate').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+});
+$('btnExport').onclick = () => {
+  const blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'weight-goal-' + today() + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+};
+$('fileImport').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const d = JSON.parse(r.result);
+      if (!d.settings) throw 0;
+      if (!confirm('今のデータを、ファイルの内容で置き換えますか？')) return;
+      S = { settings: Object.assign(clone(DEFAULT.settings), d.settings), daily: d.daily || [], gym: d.gym || [], body: d.body || [] };
+      save(); toast('データを戻しました'); renderSet();
+    } catch (err) { toast('ファイルを読み込めませんでした'); }
+    e.target.value = '';
+  };
+  r.readAsText(f);
+};
+$('btnReset').onclick = () => {
+  if (!confirm('すべての記録と設定を消します。よろしいですか？')) return;
+  if (!confirm('本当に消しますか？元に戻せません。')) return;
+  S = clone(DEFAULT); save(); toast('初期状態に戻しました'); show('home');
+};
+let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(renderView, 200); });
+
+/* ---------- 起動 ---------- */
+(function init() {
+  // URLに ?w=..&t=.. が付いていたら取り込む（ショートカットの「URLを開く」用）
+  if (location.search) {
+    const rec = parseImport(location.search);
+    history.replaceState(null, '', location.pathname);
+    if (rec) { upsert(S.daily, rec); save(); setTimeout(() => applyImport(rec), 300); }
+  }
+  show('home');
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>

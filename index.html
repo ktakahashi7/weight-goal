@@ -94,6 +94,15 @@ code{background:#eef4f3;padding:2px 5px;border-radius:5px;font-size:13px;word-br
   <!-- 毎日の記録 -->
   <section id="v-daily" class="hide">
     <div class="card">
+      <h2 id="ySteps">昨日の歩数を確定</h2>
+      <div class="muted">取り込んだ歩数はコピーした時点の数です。翌日にヘルスケアで昨日の合計を見て、ここで直してください。</div>
+      <div class="row" style="flex-wrap:nowrap;align-items:center;gap:8px;margin-top:6px">
+        <input type="number" inputmode="numeric" id="yStepsVal" placeholder="歩数" style="flex:1">
+        <button id="btnYSteps" style="width:auto;margin:0;padding:10px 16px">確定</button>
+      </div>
+      <div class="muted" id="yStepsInfo" style="margin-top:4px"></div>
+    </div>
+    <div class="card">
       <h2>ヘルスケアから取り込み</h2>
       <div class="muted">ショートカットでコピーした内容を取り込みます（設定方法は「設定」タブ）。</div>
       <button id="btnPaste">📋 クリップボードから取り込む</button>
@@ -110,9 +119,10 @@ code{background:#eef4f3;padding:2px 5px;border-radius:5px;font-size:13px;word-br
         <div><label>体温 (℃)</label><input type="number" inputmode="decimal" step="0.1" id="dT"></div>
         <div><label>最高血圧</label><input type="number" inputmode="numeric" id="dSys"></div>
         <div><label>最低血圧</label><input type="number" inputmode="numeric" id="dDia"></div>
+        <div><label>歩数</label><input type="number" inputmode="numeric" id="dSteps"></div>
       </div>
       <button id="btnDaily">保存</button>
-      <div class="muted" style="margin-top:6px">同じ日付に保存すると、入力した項目だけ上書きされます。</div>
+      <div class="muted" style="margin-top:6px">同じ日付に保存すると、入力した項目だけ上書きされます。下の「最近の記録」の「編集」を押すと、その日の値がここに入ります。</div>
     </div>
     <div class="card">
       <h2>血圧の推移</h2>
@@ -137,6 +147,7 @@ code{background:#eef4f3;padding:2px 5px;border-radius:5px;font-size:13px;word-br
         <div><label>筋トレ (分)</label><input type="number" inputmode="numeric" id="gStrength" value="20"></div>
         <div><label>バイク (分)</label><input type="number" inputmode="numeric" id="gBike" value="30"></div>
         <div><label>バイク消費 (kcal)</label><input type="number" inputmode="numeric" id="gBikeKcal" placeholder="画面の表示"></div>
+        <div><label>水泳 (m)</label><input type="number" inputmode="numeric" id="gSwim" value="0"></div>
       </div>
       <div class="muted" style="margin-top:6px">バイクの消費kcalは、マシンの表示があれば入れてください。空欄なら時間から自動で計算します。</div>
       <button id="btnGym">保存</button>
@@ -244,7 +255,7 @@ code{background:#eef4f3;padding:2px 5px;border-radius:5px;font-size:13px;word-br
         <div><label>ストレッチ</label><input type="number" inputmode="numeric" id="sQs"></div>
         <div><label>筋トレ</label><input type="number" inputmode="numeric" id="sQm"></div>
         <div><label>バイク</label><input type="number" inputmode="numeric" id="sQb"></div>
-        <div></div>
+        <div><label>水泳 (m)</label><input type="number" inputmode="numeric" id="sQw"></div>
       </div>
       <button id="btnSet">設定を保存</button>
     </div>
@@ -258,7 +269,8 @@ code{background:#eef4f3;padding:2px 5px;border-radius:5px;font-size:13px;word-br
         <li>同じアクションを<b>体温</b>、<b>血圧（収縮期）</b>、<b>血圧（拡張期）</b>の分もう3つ追加します。</li>
         <li><b>大切：</b>4つの結果はどれも「ヘルスケアサンプル」という同じ名前になり、取り違えやすくなります。それぞれのアクションの下に<b>「変数を設定」</b>を追加し、変数名を <b>体重</b>・<b>体温</b>・<b>最高</b>・<b>最低</b> にしておくと確実です。</li>
         <li>アクション<b>「テキスト」</b>を追加し、次のように入力します。［ ］の部分は、それぞれの検索結果（変数）を選んで差し込みます。<br>
-          <code>w=[体重]&amp;t=[体温]&amp;sys=[最高]&amp;dia=[最低]</code><br>
+          <code>w=[体重]&amp;t=[体温]&amp;sys=[最高]&amp;dia=[最低]&amp;s=[歩数]</code><br>
+          歩数は「ヘルスケアサンプルを検索」（種類＝歩数、開始日＝今日）のあとに<b>「統計を計算」</b>（合計）を入れ、その結果を「歩数」として差し込みます。歩数がなくても他の項目は取り込めます。<br>
           項目の間は必ず半角の <code>&amp;</code> でつなぎ、改行は入れないでください。</li>
         <li>アクション<b>「クリップボードにコピー」</b>を追加します。</li>
         <li>毎朝、ヘルスケアに入力したあとでショートカットを実行し、このアプリの「記録」タブで<b>「クリップボードから取り込む」</b>を押します。</li>
@@ -284,7 +296,7 @@ code{background:#eef4f3;padding:2px 5px;border-radius:5px;font-size:13px;word-br
       <input type="file" id="fileImport" accept="application/json,.json">
       <button class="danger" id="btnReset">すべてのデータを消す</button>
     </div>
-    <div class="muted" style="text-align:center;margin:10px 0">第2段階版 · アプリの提案は目安です。治療中の方は医師に相談してください。</div>
+    <div class="muted" style="text-align:center;margin:10px 0">第2段階版 v2.1 · アプリの提案は目安です。治療中の方は医師に相談してください。</div>
   </section>
 </main>
 
@@ -303,7 +315,7 @@ code{background:#eef4f3;padding:2px 5px;border-radius:5px;font-size:13px;word-br
 const KEY = 'weight-goal-app-v1';
 const DEFAULT = {
   settings: { targetWeight: 68, startWeight: 72.9, height: 176, age: 66, sex: 'male',
-    deficit: 400, proteinPerKg: 1.2, lifeFactor: 1.3, gymGoal: 4, quick: { stretch: 20, strength: 20, bike: 30 },
+    deficit: 400, proteinPerKg: 1.2, lifeFactor: 1.3, gymGoal: 4, quick: { stretch: 20, strength: 20, bike: 30, swim: 0 },
     ai: { url: '', key: '' } },
   daily: [],
   meals: [],
@@ -386,7 +398,8 @@ function gymKcal(g) {
   const W = currentWeight() || S.settings.startWeight;
   const net = (met, min) => (met - 1) * W * (min || 0) / 60 * 1.05;
   const bike = g.bikeKcal ? Math.max(0, g.bikeKcal - W * (g.bike || 0) / 60 * 1.05) : net(5.5, g.bike);
-  return Math.round(net(2.3, g.stretch) + net(3.5, g.strength) + bike);
+  const swimMin = (g.swim || 0) / 40; // ゆっくりのクロール・平泳ぎ（約40m/分）として計算
+  return Math.round(net(2.3, g.stretch) + net(3.5, g.strength) + bike + net(6, swimMin));
 }
 function exercisePerDay() {
   if (!S.gym.length) {
@@ -554,6 +567,8 @@ function renderHome() {
   const now = toMs(today());
   const gym7 = S.gym.filter(g => toMs(g.date) > now - 7 * DAY);
   const gymK = gym7.reduce((s, g) => s + gymKcal(g), 0);
+  const swim7 = gym7.reduce((s, g) => s + (g.swim || 0), 0);
+  const steps7 = avg(S.daily.filter(d => d.steps != null && d.stepsFixed && toMs(d.date) > now - 8 * DAY && d.date !== today()).map(d => d.steps));
   const lastD = [...S.daily].reverse().find(d => d.sys != null || d.t != null);
   const adv = advice(p);
 
@@ -568,12 +583,6 @@ function renderHome() {
   </div>
   <div class="card">
     <h2>今日の食事（目安との比較）</h2>
-    <div class="row"><span class="big">${f0(p.intake)}</span><span class="unit">kcal</span></div>
-    <div class="grid4" style="grid-template-columns:repeat(3,1fr);margin-top:8px">
-      <div class="stat"><b>${p.protein}g</b><span>たんぱく質</span></div>
-      <div class="stat"><b>${p.fat}g</b><span>脂質</span></div>
-      <div class="stat"><b>${p.carb}g</b><span>炭水化物</span></div>
-    </div>
     ${mealMeters(today(), p)}
     <div class="muted" style="margin-top:8px">計算：基礎代謝 ${f0(p.base)} × 活動 ${st.lifeFactor} ＋ 運動 平均${f0(p.ex)}／日 ＝ 消費 約${f0(p.tdee)}kcal　−　${f0(p.tdee - p.intake)}kcal</div>
   </div>
@@ -589,12 +598,15 @@ function renderHome() {
   </div>
   <div class="card">
     <h2>この7日間</h2>
-    <div class="grid4">
+    <div class="grid4" style="grid-template-columns:repeat(3,1fr)">
       <div class="stat"><b>${gym7.length}/${st.gymGoal}</b><span>ジム</span></div>
       <div class="stat"><b>${f0(gymK)}</b><span>運動kcal</span></div>
+      <div class="stat"><b>${swim7 ? swim7.toLocaleString() + 'm' : '–'}</b><span>水泳</span></div>
+      <div class="stat"><b>${steps7 != null ? f0(steps7) : '–'}</b><span>平均歩数</span></div>
       <div class="stat"><b>${lastD && lastD.sys != null ? lastD.sys + '/' + (lastD.dia ?? '–') : '–'}</b><span>血圧</span></div>
       <div class="stat"><b>${lastD && lastD.t != null ? f1(lastD.t) : '–'}</b><span>体温</span></div>
     </div>
+    ${steps7 != null ? '<div class="muted" style="margin-top:6px">平均歩数は、確定した日の歩数から計算しています（未確定の日は除く）。</div>' : ''}
   </div>`;
   document.querySelectorAll('#v-home .seg button').forEach(b => b.onclick = () => { range = +b.dataset.r; renderHome(); });
   requestAnimationFrame(drawWeight);
@@ -613,9 +625,14 @@ function drawWeight() {
 /* ---------- 画面：記録 ---------- */
 function renderDaily() {
   $('dDate').value = $('dDate').value || today();
+  const yd = ymd(new Date(toMs(today()) - DAY)), yrec = S.daily.find(d => d.date === yd);
+  $('ySteps').textContent = `昨日（${md(yd)}）の歩数を確定`;
+  $('yStepsVal').value = yrec && yrec.steps != null ? yrec.steps : '';
+  $('yStepsInfo').textContent = yrec && yrec.stepsFixed ? '✅ 確定済みです（直す場合は入れ直して「確定」）' : (yrec && yrec.steps != null ? `いまの記録：${yrec.steps.toLocaleString()}歩（未確定）` : 'まだ記録がありません');
   const rows = [...S.daily].reverse().slice(0, 21);
-  $('dailyList').innerHTML = rows.length ? `<table><tr><th>日付</th><th>体重</th><th>体温</th><th>血圧</th><th></th></tr>${rows.map(d =>
-    `<tr><td>${md(d.date)}(${wd(d.date)})</td><td>${d.w != null ? f1(d.w) : '–'}</td><td>${d.t != null ? f1(d.t) : '–'}</td><td>${d.sys != null ? d.sys + '/' + (d.dia ?? '–') : '–'}</td><td><button class="mini sub" data-del-daily="${d.date}">削除</button></td></tr>`).join('')}</table>`
+  $('dailyList').innerHTML = rows.length ? `<table><tr><th>日付</th><th>体重</th><th>体温</th><th>血圧</th><th>歩数</th><th></th></tr>${rows.map(d =>
+    `<tr><td style="white-space:nowrap">${md(d.date)}(${wd(d.date)})</td><td>${d.w != null ? f1(d.w) : '–'}</td><td>${d.t != null ? f1(d.t) : '–'}</td><td>${d.sys != null ? d.sys + '/' + (d.dia ?? '–') : '–'}</td><td>${d.steps != null ? d.steps.toLocaleString() + (d.stepsFixed ? '' : '<span class="muted">*</span>') : '–'}</td><td style="white-space:nowrap"><button class="mini sub" data-edit-daily="${d.date}">編集</button> <button class="mini sub" data-del-daily="${d.date}">削除</button></td></tr>`).join('')}</table>
+    <div class="muted" style="margin-top:6px">歩数の * は未確定（コピーした時点の数）です。</div>`
     : '<div class="muted">まだ記録がありません。</div>';
   requestAnimationFrame(() => {
     const pts = S.daily.filter(d => d.sys != null);
@@ -632,7 +649,7 @@ function parseImport(str) {
   try { str = decodeURIComponent(str); } catch (e) {}
   const q = str.includes('?') ? str.slice(str.indexOf('?') + 1) : str;
   // 「キー=」の位置をすべて探し、次のキーが始まるまでをその値とする
-  const re = /(^|[^a-z])(d|w|t|sys|dia)\s*[=:]/gi;
+  const re = /(^|[^a-z])(steps|sys|dia|d|w|t|s)\s*[=:]/gi;
   const hits = []; let m;
   while ((m = re.exec(q))) hits.push({ key: m[2].toLowerCase(), from: m.index + m[1].length, start: re.lastIndex });
   if (!hits.length) return null;
@@ -650,8 +667,10 @@ function parseImport(str) {
     w: pick('w', '体重', 30, 200),
     t: pick('t', '体温', 34, 42),
     sys: pick('sys', '最高血圧', 60, 260),
-    dia: pick('dia', '最低血圧', 30, 160)
+    dia: pick('dia', '最低血圧', 30, 160),
+    steps: (() => { const k = val.steps != null ? 'steps' : 's'; if (val[k] != null) val[k] = val[k].replace(/[,，]/g, ''); return pick(k, '歩数', 0, 100000); })()
   };
+  if (rec.steps != null) rec.steps = Math.round(rec.steps);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(rec.date)) rec.date = today();
   if (rec.sys != null) rec.sys = Math.round(rec.sys);
   if (rec.dia != null) rec.dia = Math.round(rec.dia);
@@ -659,7 +678,7 @@ function parseImport(str) {
     warn.push(`血圧が ${rec.sys}/${rec.dia} で、最低が最高以上になっています。ショートカットの変数の順番を確認してください`);
   }
   if (rec.sys != null && rec.dia != null && rec.sys === rec.dia) { rec.dia = null; }
-  if ([rec.w, rec.t, rec.sys, rec.dia].every(v => v == null)) return warn.length ? { date: rec.date, _warn: warn, _empty: true } : null;
+  if ([rec.w, rec.t, rec.sys, rec.dia, rec.steps].every(v => v == null)) return warn.length ? { date: rec.date, _warn: warn, _empty: true } : null;
   rec._warn = warn;
   return rec;
 }
@@ -668,13 +687,17 @@ function applyImport(rec, raw) {
   const info = $('importInfo');
   const rawLine = raw ? '<div style="margin-top:4px">読み取った内容：<code>' + esc(raw.trim()) + '</code></div>' : '';
   if (rec._empty) { if (info) info.innerHTML = warn.map(w => '⚠️ ' + esc(w)).join('<br>') + rawLine; return; }
-  const clean = { date: rec.date, w: rec.w, t: rec.t, sys: rec.sys, dia: rec.dia };
+  const clean = { date: rec.date, w: rec.w, t: rec.t, sys: rec.sys, dia: rec.dia, steps: rec.steps };
+  // 歩数は1日の中で増えていくので、すでに多い値が入っていれば減らさない
+  const prev = S.daily.find(d => d.date === clean.date);
+  if (clean.steps != null && prev && prev.steps != null && (prev.stepsFixed || prev.steps > clean.steps)) clean.steps = null;
   upsert(S.daily, clean); save();
   const parts = [];
   if (clean.w != null) parts.push('体重' + f1(clean.w));
   if (clean.t != null) parts.push('体温' + f1(clean.t));
   if (clean.sys != null) parts.push('血圧' + clean.sys + '/' + (clean.dia ?? '–'));
-  const missing = [['w', '体重'], ['t', '体温'], ['sys', '最高血圧'], ['dia', '最低血圧']].filter(([k]) => clean[k] == null).map(([, l]) => l);
+  if (clean.steps != null) parts.push(clean.steps.toLocaleString() + '歩');
+  const missing = [['w', '体重'], ['t', '体温'], ['sys', '最高血圧'], ['dia', '最低血圧'], ['steps', '歩数']].filter(([k]) => clean[k] == null).map(([, l]) => l);
   toast(md(clean.date) + ' を取り込みました：' + parts.join('・'));
   renderAll();
   const box = $('importInfo');
@@ -684,13 +707,21 @@ function applyImport(rec, raw) {
 }
 
 /* ---------- 画面：ジム ---------- */
+function gymText(g) {
+  const a = [];
+  if (g.stretch) a.push(`ストレッチ${g.stretch}分`);
+  if (g.strength) a.push(`筋トレ${g.strength}分`);
+  if (g.bike) a.push(`バイク${g.bike}分`);
+  if (g.swim) a.push(`水泳${g.swim}m`);
+  return a.join('・') || '記録なし';
+}
 function renderGym() {
   $('gDate').value = $('gDate').value || today();
   const q = S.settings.quick;
-  $('quickDesc').textContent = `ストレッチ${q.stretch}分・筋トレ${q.strength}分・バイク${q.bike}分（約${gymKcal(q)}kcal）。メニューは「設定」で変えられます。`;
+  $('quickDesc').textContent = `${gymText(q)}（約${gymKcal(q)}kcal）。メニューは「設定」で変えられます。`;
   const rows = [...S.gym].reverse().slice(0, 30);
-  $('gymList').innerHTML = rows.length ? `<table><tr><th>日付</th><th>ストレッチ</th><th>筋トレ</th><th>バイク</th><th>kcal</th><th></th></tr>${rows.map(g =>
-    `<tr><td>${md(g.date)}(${wd(g.date)})</td><td>${g.stretch || 0}分</td><td>${g.strength || 0}分</td><td>${g.bike || 0}分</td><td>${gymKcal(g)}</td><td><button class="mini sub" data-del-gym="${g.date}">削除</button></td></tr>`).join('')}</table>
+  $('gymList').innerHTML = rows.length ? `<table><tr><th>日付</th><th style="text-align:left">内容</th><th>kcal</th><th></th></tr>${rows.map(g =>
+    `<tr><td style="white-space:nowrap">${md(g.date)}(${wd(g.date)})</td><td style="text-align:left">${esc(gymText(g))}</td><td>${gymKcal(g)}</td><td style="white-space:nowrap"><button class="mini sub" data-edit-gym="${g.date}">編集</button> <button class="mini sub" data-del-gym="${g.date}">削除</button></td></tr>`).join('')}</table>
     <div class="muted" style="margin-top:6px">kcalは、運動によって増えた消費カロリーの目安です。</div>`
     : '<div class="muted">まだ記録がありません。</div>';
 }
@@ -731,7 +762,7 @@ function renderSet() {
   $('sHeight').value = st.height; $('sAge').value = st.age;
   $('sDeficit').value = String(st.deficit); $('sProtein').value = st.proteinPerKg.toFixed(1);
   $('sLife').value = st.lifeFactor.toFixed(1); $('sGymGoal').value = st.gymGoal;
-  $('sQs').value = st.quick.stretch; $('sQm').value = st.quick.strength; $('sQb').value = st.quick.bike;
+  $('sQs').value = st.quick.stretch; $('sQm').value = st.quick.strength; $('sQb').value = st.quick.bike; $('sQw').value = st.quick.swim || 0;
   $('baseUrl').textContent = location.origin + location.pathname + '?';
   $('sAiUrl').value = st.ai.url || ''; $('sAiKey').value = st.ai.key || '';
   $('aiStatus').textContent = st.ai.url ? '' : 'まだ設定されていません。';
@@ -868,11 +899,12 @@ function renderAll() { renderView(); }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.v));
 
 $('btnDaily').onclick = () => {
-  const rec = { date: $('dDate').value || today(), w: num($('dW').value), t: num($('dT').value), sys: num($('dSys').value), dia: num($('dDia').value) };
-  if ([rec.w, rec.t, rec.sys, rec.dia].every(v => v == null)) return toast('数値を入力してください');
+  const rec = { date: $('dDate').value || today(), w: num($('dW').value), t: num($('dT').value), sys: num($('dSys').value), dia: num($('dDia').value), steps: num($('dSteps').value) };
+  if ([rec.w, rec.t, rec.sys, rec.dia, rec.steps].every(v => v == null)) return toast('数値を入力してください');
+  if (rec.steps != null) { rec.steps = Math.round(rec.steps); rec.stepsFixed = true; }
   if (rec.w != null && (rec.w < 30 || rec.w > 200)) return toast('体重の値を確認してください');
   upsert(S.daily, rec); save();
-  ['dW', 'dT', 'dSys', 'dDia'].forEach(id => $(id).value = '');
+  ['dW', 'dT', 'dSys', 'dDia', 'dSteps'].forEach(id => $(id).value = '');
   toast('保存しました'); renderDaily();
 };
 $('btnPaste').onclick = async () => {
@@ -901,13 +933,35 @@ $('btnImportText').onclick = () => {
   $('importText').value = '';
   applyImport(rec, txt);
 };
+$('btnYSteps').onclick = () => {
+  const v = num($('yStepsVal').value);
+  if (v == null || v < 0 || v > 100000) return toast('歩数を入力してください');
+  const yd = ymd(new Date(toMs(today()) - DAY));
+  upsert(S.daily, { date: yd, steps: Math.round(v), stepsFixed: true }); save();
+  toast(md(yd) + ' の歩数を ' + Math.round(v).toLocaleString() + '歩で確定しました'); renderDaily();
+};
+document.addEventListener('click', e => {
+  const t = e.target;
+  if (t.dataset && t.dataset.editDaily) {
+    const d = S.daily.find(r => r.date === t.dataset.editDaily); if (!d) return;
+    $('dDate').value = d.date; $('dW').value = d.w ?? ''; $('dT').value = d.t ?? '';
+    $('dSys').value = d.sys ?? ''; $('dDia').value = d.dia ?? ''; $('dSteps').value = d.steps ?? '';
+    $('dDate').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  if (t.dataset && t.dataset.editGym) {
+    const g = S.gym.find(r => r.date === t.dataset.editGym); if (!g) return;
+    $('gDate').value = g.date; $('gStretch').value = g.stretch || 0; $('gStrength').value = g.strength || 0;
+    $('gBike').value = g.bike || 0; $('gBikeKcal').value = g.bikeKcal ?? ''; $('gSwim').value = g.swim || 0;
+    $('gDate').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+});
 $('btnGymQuick').onclick = () => {
   const q = S.settings.quick;
-  upsert(S.gym, { date: today(), stretch: q.stretch, strength: q.strength, bike: q.bike, bikeKcal: null });
+  upsert(S.gym, { date: today(), stretch: q.stretch, strength: q.strength, bike: q.bike, swim: q.swim || 0, bikeKcal: null });
   save(); toast('今日のジムを記録しました。おつかれさまでした！'); renderGym();
 };
 $('btnGym').onclick = () => {
-  const g = { date: $('gDate').value || today(), stretch: num($('gStretch').value) || 0, strength: num($('gStrength').value) || 0, bike: num($('gBike').value) || 0, bikeKcal: num($('gBikeKcal').value) };
+  const g = { date: $('gDate').value || today(), stretch: num($('gStretch').value) || 0, strength: num($('gStrength').value) || 0, bike: num($('gBike').value) || 0, swim: num($('gSwim').value) || 0, bikeKcal: num($('gBikeKcal').value) };
   const i = S.gym.findIndex(r => r.date === g.date);
   if (i >= 0) S.gym[i] = g; else { S.gym.push(g); S.gym.sort(byDate); }
   save(); $('gBikeKcal').value = ''; toast('保存しました'); renderGym();
@@ -933,7 +987,7 @@ $('btnSet').onclick = () => {
   st.proteinPerKg = +$('sProtein').value;
   st.lifeFactor = +$('sLife').value;
   st.gymGoal = Math.max(1, Math.min(7, num($('sGymGoal').value) || 4));
-  st.quick = { stretch: num($('sQs').value) || 0, strength: num($('sQm').value) || 0, bike: num($('sQb').value) || 0 };
+  st.quick = { stretch: num($('sQs').value) || 0, strength: num($('sQm').value) || 0, bike: num($('sQb').value) || 0, swim: num($('sQw').value) || 0 };
   save(); toast('設定を保存しました');
 };
 document.addEventListener('click', e => {
